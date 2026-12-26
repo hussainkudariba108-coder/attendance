@@ -1,0 +1,1620 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>سجل الحضور الإلكتروني الذكي</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Cairo', -apple-system, BlinkMacSystemFont, "Segoe UI", Tahoma, Arial, sans-serif;
+    }
+
+    body {
+      background-color: #f1f5f9;
+      color: #0f172a;
+      margin: 0;
+      padding-bottom: 48px;
+    }
+
+    /* تخصيص شريط التمرير للجداول على الموبايل والكمبيوتر */
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 999px;
+    }
+
+    /* إطار الكاميرا */
+    .camera-box {
+      position: relative;
+      background: #0f172a;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid #334155;
+    }
+    .scan-frame {
+      width: 74%;
+      max-width: 280px;
+      height: 130px;
+      border: 3px solid #10b981;
+      border-radius: 14px;
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.45);
+      animation: pulseBorder 1.8s infinite ease-in-out;
+    }
+    @keyframes pulseBorder {
+      0%, 100% { border-color: #10b981; }
+      50% { border-color: #6ee7b7; }
+    }
+
+    /* إشعار Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(120px);
+      z-index: 100;
+      opacity: 0;
+      transition: all 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+      pointer-events: none;
+      max-width: 92vw;
+    }
+    .toast-container.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body class="antialiased">
+
+  <!-- الشريط العلوي -->
+  <header class="sticky top-0 z-40 bg-gradient-to-l from-slate-900 via-slate-800 to-blue-950 text-white shadow-lg">
+    <div class="max-w-6xl mx-auto px-3 pt-3 pb-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-2">
+            <span>🎓</span>
+            <span>سجل الحضور الإلكتروني الذكي</span>
+          </h1>
+          <p class="text-xs text-slate-300 mt-0.5">
+            بولونيا & سنوي • متعدد المواد • يعمل 100% بدون إنترنت مع مزامنة تلقائية
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="connStatusPill" class="px-2.5 py-1 rounded-full text-xs font-bold border border-emerald-400/40 bg-emerald-500/20 text-emerald-200 flex items-center gap-1.5">
+            <span id="connDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="connText">متصل</span>
+          </span>
+          <span id="pendingPill" class="hidden px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/25 border border-amber-400/50 text-amber-200">
+            ⏳ <span id="pendingCountHeader">0</span> بالانتظار
+          </span>
+        </div>
+      </div>
+
+      <!-- تبويبات التنقل -->
+      <nav class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mt-3" aria-label="التبويبات الرئيسية">
+        <button type="button" data-tab="attendance" class="tab-btn bg-white text-slate-900 font-bold text-xs sm:text-sm py-2.5 px-2 rounded-xl shadow transition">
+          📱 التسجيل والباركود
+        </button>
+        <button type="button" data-tab="monthly" class="tab-btn bg-white/10 hover:bg-white/20 text-slate-100 font-bold text-xs sm:text-sm py-2.5 px-2 rounded-xl transition">
+          📊 السجل الشهري
+        </button>
+        <button type="button" data-tab="students" class="tab-btn bg-white/10 hover:bg-white/20 text-slate-100 font-bold text-xs sm:text-sm py-2.5 px-2 rounded-xl transition">
+          👥 الطلبة
+        </button>
+        <button type="button" data-tab="sync" class="tab-btn bg-white/10 hover:bg-white/20 text-slate-100 font-bold text-xs sm:text-sm py-2.5 px-2 rounded-xl transition">
+          🔄 المزامنة والإعدادات
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- المحتوى الرئيسي -->
+  <main class="max-w-6xl mx-auto px-3 mt-4 space-y-4">
+
+    <!-- ================== التبويب 1: التسجيل والباركود ================== -->
+    <section id="tab-attendance" class="tab-panel space-y-4">
+
+      <!-- بطاقة إعدادات النظام والمادة والجلسة -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <span>⚙️</span> إعدادات النظام والمادة والجلسة الفعالة
+          </h2>
+          <span class="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 text-xs font-extrabold px-3 py-1 rounded-full">
+            🟢 فعال الآن
+          </span>
+        </div>
+
+        <!-- الصف الأول: نظام الدراسة + المادة الدراسية -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 mb-3 pb-3 border-b border-slate-100">
+          <div class="lg:col-span-4">
+            <label for="selSystem" class="block text-xs font-bold text-slate-600 mb-1">نظام الدراسة</label>
+            <select id="selSystem" class="w-full rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-900 focus:border-emerald-600 focus:bg-white outline-none transition">
+              <option value="بولونيا">نظام بولونيا (4 أشهر / 15 أسبوع)</option>
+              <option value="سنوي">النظام السنوي (8 أشهر / فصلين)</option>
+            </select>
+          </div>
+
+          <div class="lg:col-span-8">
+            <label for="selSubject" class="block text-xs font-bold text-slate-600 mb-1">المادة الدراسية (بيانات كل مادة منفصلة تماماً)</label>
+            <div class="flex flex-wrap sm:flex-nowrap gap-2">
+              <select id="selSubject" class="flex-1 min-w-[160px] rounded-xl border-2 border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold text-slate-900 focus:border-emerald-600 focus:bg-white outline-none transition"></select>
+              <button type="button" id="btnAddSubject" class="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold px-3 py-2.5 rounded-xl whitespace-nowrap transition active:scale-95">
+                ➕ إضافة مادة
+              </button>
+              <button type="button" id="btnEditSubject" title="تعديل اسم المادة" class="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs sm:text-sm font-bold px-3 py-2.5 rounded-xl whitespace-nowrap transition active:scale-95">
+                ✏️ تعديل
+              </button>
+              <button type="button" id="btnDeleteSubject" title="حذف المادة" class="bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 text-xs sm:text-sm font-bold px-3 py-2.5 rounded-xl whitespace-nowrap transition active:scale-95">
+                🗑️ حذف
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- الصف الثاني: تفاصيل المحاضرة -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          <div>
+            <label for="selSection" class="block text-xs font-bold text-slate-600 mb-1">الشعبة</label>
+            <select id="selSection" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2.5 text-sm font-bold text-slate-800 focus:border-emerald-600 focus:bg-white outline-none">
+              <option value="شعبة أ">شعبة أ</option>
+              <option value="شعبة ب">شعبة ب</option>
+              <option value="شعبة ج">شعبة ج</option>
+              <option value="دمج شعب">دمج شعب (الكل)</option>
+            </select>
+          </div>
+          <div>
+            <label for="selStudy" class="block text-xs font-bold text-slate-600 mb-1">نوع الدراسة</label>
+            <select id="selStudy" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2.5 text-sm font-bold text-slate-800 focus:border-emerald-600 focus:bg-white outline-none">
+              <option value="صباحي">صباحي</option>
+              <option value="مسائي">مسائي</option>
+            </select>
+          </div>
+          <div>
+            <label for="selMonth" class="block text-xs font-bold text-slate-600 mb-1">الشهر</label>
+            <select id="selMonth" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2.5 text-sm font-bold text-slate-800 focus:border-emerald-600 focus:bg-white outline-none"></select>
+          </div>
+          <div>
+            <label for="selWeek" class="block text-xs font-bold text-slate-600 mb-1">الأسبوع</label>
+            <select id="selWeek" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2.5 text-sm font-bold text-slate-800 focus:border-emerald-600 focus:bg-white outline-none">
+              <option value="1">الأسبوع الأول</option>
+              <option value="2">الأسبوع الثاني</option>
+              <option value="3">الأسبوع الثالث</option>
+              <option value="4">الأسبوع الرابع</option>
+            </select>
+          </div>
+          <div>
+            <label for="selLecture" class="block text-xs font-bold text-slate-600 mb-1">المحاضرة</label>
+            <select id="selLecture" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2.5 text-sm font-bold text-slate-800 focus:border-emerald-600 focus:bg-white outline-none">
+              <option value="1">محاضرة 1</option>
+              <option value="2">محاضرة 2</option>
+              <option value="3">محاضرة 3</option>
+            </select>
+          </div>
+          <div>
+            <label for="selHours" class="block text-xs font-bold text-slate-600 mb-1">عدد الساعات</label>
+            <select id="selHours" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2.5 text-sm font-bold text-slate-800 focus:border-emerald-600 focus:bg-white outline-none">
+              <option value="0">0 ساعة</option>
+              <option value="1">1 ساعة</option>
+              <option value="2" selected>2 ساعة</option>
+              <option value="3">3 ساعات</option>
+              <option value="4">4 ساعات</option>
+              <option value="5">5 ساعات</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- الشريط الأخضر البارز للجلسة الفعالة -->
+        <div class="mt-3 rounded-xl bg-emerald-600 text-white px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-2">
+          <div id="activeBannerText" class="text-xs sm:text-sm font-extrabold leading-relaxed">
+            نظام بولونيا / برمجة الحاسوب / شعبة أ / صباحي / الشهر الأول / الأسبوع الأول / محاضرة 1 / (2 ساعة)
+          </div>
+          <span class="bg-white/20 text-white text-xs font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap">
+            🟢 جلسة فعالة
+          </span>
+        </div>
+
+        <!-- حالة الحفظ المسبق للجلسة -->
+        <div id="savedStatusBar" class="mt-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 flex flex-wrap items-center justify-between gap-2">
+          <span id="savedStatusText">لا توجد بيانات محفوظة لهذه الجلسة بعد.</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btnLoadSaved" class="hidden bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-lg text-xs font-bold transition">
+              📥 تحميل المحفوظ
+            </button>
+            <button type="button" id="btnDeleteSaved" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 px-2.5 py-1 rounded-lg text-xs font-bold transition">
+              🗑️ حذف المحفوظ
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- بطاقة حقل الباركود الموحد + الكاميرا -->
+      <div class="bg-emerald-50/80 rounded-2xl shadow-sm border-2 border-emerald-500 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <span class="text-sm sm:text-base font-extrabold text-emerald-900">
+            ⬇️ الصق هنا باركود (حقل إدخال موحد)
+          </span>
+          <span class="bg-emerald-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-full">
+            🟢 فعال
+          </span>
+        </div>
+
+        <textarea
+          id="barcodeInput"
+          rows="4"
+          inputmode="numeric"
+          placeholder="الصق باركودات الطلبة هنا (كل كود بسطر أو مفصولة بمسافة)&#10;أو اكتب الكود ثم اضغط Enter&#10;مثال: 1990100"
+          class="w-full rounded-xl border-2 border-emerald-300 bg-white p-3 font-mono text-base font-bold text-slate-900 text-right focus:border-emerald-600 outline-none shadow-inner resize-y"
+          dir="ltr"
+        ></textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-2 text-xs text-emerald-900/80 font-semibold">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+            <input type="checkbox" id="chkAutoClear" checked class="w-4 h-4 accent-emerald-600 rounded" />
+            <span>تفريغ الحقل تلقائياً بعد الحفظ للمحاضرة التالية</span>
+          </label>
+          <span id="liveDetectedCount">0 كود مدخل</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-3">
+          <button type="button" id="btnToggleCamera" class="bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm py-3 px-4 rounded-xl shadow transition active:scale-95 flex items-center justify-center gap-2">
+            <span>📷</span> فتح الكاميرا للمسح
+          </button>
+          <button type="button" id="btnSaveAttendance" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm py-3 px-4 rounded-xl shadow transition active:scale-95 flex items-center justify-center gap-2">
+            <span>💾</span> حفظ المحاضرة تلقائياً
+          </button>
+          <button type="button" id="btnClearInput" class="bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 font-extrabold text-sm py-3 px-4 rounded-xl transition active:scale-95 flex items-center justify-center gap-2">
+            <span>🧹</span> مسح الحقل
+          </button>
+        </div>
+
+        <!-- نافذة الكاميرا المدمجة -->
+        <div id="cameraWrapper" class="hidden mt-3 camera-box">
+          <video id="cameraVideo" class="w-full max-h-72 object-cover block" playsinline muted autoplay></video>
+          <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div class="scan-frame"></div>
+          </div>
+          <div class="bg-slate-900 text-slate-100 px-3 py-2.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2">
+            <span id="cameraStatus">جاري تشغيل الكاميرا الخلفية...</span>
+            <button type="button" id="btnStopCamera" class="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+              إغلاق الكاميرا
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- بطاقة القراءة الفورية والحماية الذكية للشعب -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 class="text-base font-extrabold text-slate-900">🔍 قارئ الأسماء والحماية الذكية للشعب</h3>
+          <span id="readerCountBadge" class="bg-blue-100 text-blue-800 text-xs font-extrabold px-2.5 py-1 rounded-full">0 طالب</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 mb-3">
+          <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-center">
+            <div id="statMatched" class="text-xl font-black text-emerald-700">0</div>
+            <div class="text-[11px] font-bold text-emerald-800">✅ مطابق</div>
+          </div>
+          <div class="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-center">
+            <div id="statMismatch" class="text-xl font-black text-amber-700">0</div>
+            <div class="text-[11px] font-bold text-amber-800">⚠️ مخالف</div>
+          </div>
+          <div class="rounded-xl bg-rose-50 border border-rose-200 p-2.5 text-center">
+            <div id="statUnknown" class="text-xl font-black text-rose-700">0</div>
+            <div class="text-[11px] font-bold text-rose-800">⚠️ غير مسجل</div>
+          </div>
+        </div>
+
+        <div class="table-scroll overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full min-w-[540px] text-sm text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-800 font-extrabold text-xs">
+                <th class="p-2.5 border-b border-slate-200 w-12">ت</th>
+                <th class="p-2.5 border-b border-slate-200">باركود الطالب</th>
+                <th class="p-2.5 border-b border-slate-200">اسم الطالب الرباعي</th>
+                <th class="p-2.5 border-b border-slate-200">الشعبة / الدراسة</th>
+                <th class="p-2.5 border-b border-slate-200">حالة المطابقة</th>
+              </tr>
+            </thead>
+            <tbody id="readerTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================== التبويب 2: السجل الشهري ================== -->
+    <section id="tab-monthly" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">📊 السجل الشهري للحضور والغياب</h2>
+            <p id="monthlySubtitle" class="text-xs font-semibold text-slate-500 mt-0.5"></p>
+          </div>
+          <button type="button" id="btnExportCSV" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-xl shadow transition active:scale-95">
+            📥 تصدير إلى إكسل (CSV)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-3">
+          <div>
+            <label for="repSystem" class="block text-xs font-bold text-slate-600 mb-1">النظام</label>
+            <select id="repSystem" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2 py-2 text-xs sm:text-sm font-bold outline-none focus:border-emerald-600">
+              <option value="بولونيا">بولونيا</option>
+              <option value="سنوي">سنوي</option>
+            </select>
+          </div>
+          <div>
+            <label for="repSubject" class="block text-xs font-bold text-slate-600 mb-1">المادة</label>
+            <select id="repSubject" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2 py-2 text-xs sm:text-sm font-bold outline-none focus:border-emerald-600"></select>
+          </div>
+          <div>
+            <label for="repMonth" class="block text-xs font-bold text-slate-600 mb-1">الشهر</label>
+            <select id="repMonth" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2 py-2 text-xs sm:text-sm font-bold outline-none focus:border-emerald-600"></select>
+          </div>
+          <div>
+            <label for="repSection" class="block text-xs font-bold text-slate-600 mb-1">الشعبة</label>
+            <select id="repSection" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2 py-2 text-xs sm:text-sm font-bold outline-none focus:border-emerald-600">
+              <option value="ALL">الكل</option>
+              <option value="شعبة أ">شعبة أ</option>
+              <option value="شعبة ب">شعبة ب</option>
+              <option value="شعبة ج">شعبة ج</option>
+            </select>
+          </div>
+          <div>
+            <label for="repStudy" class="block text-xs font-bold text-slate-600 mb-1">الدراسة</label>
+            <select id="repStudy" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2 py-2 text-xs sm:text-sm font-bold outline-none focus:border-emerald-600">
+              <option value="ALL">الكل</option>
+              <option value="صباحي">صباحي</option>
+              <option value="مسائي">مسائي</option>
+            </select>
+          </div>
+          <div>
+            <label for="repSearch" class="block text-xs font-bold text-slate-600 mb-1">بحث</label>
+            <input type="search" id="repSearch" placeholder="الاسم أو الكود..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs sm:text-sm font-semibold outline-none focus:border-emerald-600" />
+          </div>
+        </div>
+
+        <div class="table-scroll overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full min-w-[980px] text-xs sm:text-sm text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-900 text-white font-bold">
+                <th rowspan="2" class="p-2 border border-slate-700 w-10 text-center">ت</th>
+                <th rowspan="2" class="p-2 border border-slate-700 text-center">الكود</th>
+                <th rowspan="2" class="p-2 border border-slate-700">اسم الطالب</th>
+                <th rowspan="2" class="p-2 border border-slate-700 text-center">الشعبة</th>
+                <th rowspan="2" class="p-2 border border-slate-700 text-center">الدراسة</th>
+                <th colspan="3" class="p-2 border border-slate-700 text-center">الأسبوع 1</th>
+                <th colspan="3" class="p-2 border border-slate-700 text-center">الأسبوع 2</th>
+                <th colspan="3" class="p-2 border border-slate-700 text-center">الأسبوع 3</th>
+                <th colspan="3" class="p-2 border border-slate-700 text-center">الأسبوع 4</th>
+                <th rowspan="2" class="p-2 border border-slate-700 text-center bg-emerald-800">ساعات الحضور</th>
+                <th rowspan="2" class="p-2 border border-slate-700 text-center bg-rose-800">ساعات الغياب</th>
+              </tr>
+              <tr class="bg-slate-100 text-slate-800 font-extrabold text-[11px]">
+                <th class="p-1.5 border border-slate-200 text-center">م1</th>
+                <th class="p-1.5 border border-slate-200 text-center">م2</th>
+                <th class="p-1.5 border border-slate-200 text-center">م3</th>
+                <th class="p-1.5 border border-slate-200 text-center">م1</th>
+                <th class="p-1.5 border border-slate-200 text-center">م2</th>
+                <th class="p-1.5 border border-slate-200 text-center">م3</th>
+                <th class="p-1.5 border border-slate-200 text-center">م1</th>
+                <th class="p-1.5 border border-slate-200 text-center">م2</th>
+                <th class="p-1.5 border border-slate-200 text-center">م3</th>
+                <th class="p-1.5 border border-slate-200 text-center">م1</th>
+                <th class="p-1.5 border border-slate-200 text-center">م2</th>
+                <th class="p-1.5 border border-slate-200 text-center">م3</th>
+              </tr>
+            </thead>
+            <tbody id="monthlyTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">
+          * الخلايا الفارغة (—) تعني لم يتم تسجيل وحفظ تلك المحاضرة بعد. يتم التصدير بترميز UTF-8 BOM ليدعم اللغة العربية في Microsoft Excel مباشرة.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================== التبويب 3: إدارة الطلبة ================== -->
+    <section id="tab-students" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">👥 إدارة بيانات الطلبة</h2>
+            <p class="text-xs text-slate-500">إجمالي الطلبة المسجلين حالياً: <strong id="totalStudentsCount" class="text-slate-900">200</strong> طالب (تُستخدم نفس القائمة لكل المواد)</p>
+          </div>
+          <button type="button" id="btnResetStudents" class="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-extrabold px-3 py-2 rounded-xl transition">
+            🔄 استعادة الـ 200 طالب الافتراضيين
+          </button>
+        </div>
+
+        <!-- إضافة طالب مفرد -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-3">
+          <div class="text-xs font-extrabold text-slate-700 mb-2">➕ إضافة طالب جديد بسرعة</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            <input type="text" id="newStuCode" placeholder="الكود (مثال: 1990300)" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold outline-none focus:border-emerald-600" />
+            <input type="text" id="newStuName" placeholder="اسم الطالب الرباعي" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold outline-none focus:border-emerald-600 lg:col-span-2" />
+            <div class="flex gap-2">
+              <select id="newStuSection" class="flex-1 rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold outline-none">
+                <option value="شعبة أ">شعبة أ</option>
+                <option value="شعبة ب">شعبة ب</option>
+                <option value="شعبة ج">شعبة ج</option>
+              </select>
+              <select id="newStuStudy" class="flex-1 rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold outline-none">
+                <option value="صباحي">صباحي</option>
+                <option value="مسائي">مسائي</option>
+              </select>
+            </div>
+            <button type="button" id="btnAddSingleStudent" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold py-2 px-3 rounded-xl transition active:scale-95">
+              إضافة الطالب
+            </button>
+          </div>
+        </div>
+
+        <!-- استيراد قائمة CSV -->
+        <div class="mb-3">
+          <label for="stuImportBox" class="block text-xs font-extrabold text-slate-700 mb-1">
+            📥 استيراد / تحديث دفعة واحدة (كل طالب بسطر: الكود, الاسم, الشعبة, الدراسة)
+          </label>
+          <textarea id="stuImportBox" rows="3" placeholder="1990100, أحمد محمد علي حسن, شعبة أ, صباحي&#10;1990101, سارة كريم جاسم حسين, شعبة ب, مسائي" class="w-full rounded-xl border border-slate-300 bg-slate-50 p-2.5 text-xs sm:text-sm font-semibold focus:border-emerald-600 focus:bg-white outline-none"></textarea>
+          <div class="flex flex-wrap gap-2 mt-2">
+            <button type="button" id="btnImportStudents" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold px-4 py-2 rounded-xl transition active:scale-95">
+              ➕ استيراد / تحديث الطلبة
+            </button>
+            <input type="search" id="stuSearch" placeholder="🔍 بحث بالاسم أو الكود أو الشعبة..." class="flex-1 min-w-[200px] rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-semibold outline-none focus:border-emerald-600" />
+          </div>
+        </div>
+
+        <div class="table-scroll overflow-auto max-h-[450px] border border-slate-200 rounded-xl">
+          <table class="w-full min-w-[540px] text-xs sm:text-sm text-right border-collapse">
+            <thead class="sticky top-0 bg-slate-100 text-slate-800 font-extrabold">
+              <tr>
+                <th class="p-2.5 border-b border-slate-200 w-12">ت</th>
+                <th class="p-2.5 border-b border-slate-200">الكود</th>
+                <th class="p-2.5 border-b border-slate-200">اسم الطالب الرباعي</th>
+                <th class="p-2.5 border-b border-slate-200">الشعبة</th>
+                <th class="p-2.5 border-b border-slate-200">الدراسة</th>
+                <th class="p-2.5 border-b border-slate-200 text-center">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="studentsTableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================== التبويب 4: المزامنة والإعدادات ================== -->
+    <section id="tab-sync" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">🔄 المزامنة التلقائية مع Google Sheets</h2>
+            <p class="text-xs text-slate-500">تُحفظ المحاضرات محلياً عند انقطاع النت، وتُرفع تلقائياً فور عودة الاتصال.</p>
+          </div>
+          <span id="syncTabConnBadge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">
+            🟢 متصل بالإنترنت
+          </span>
+        </div>
+
+        <!-- ملخص حالة المزامنة -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-center">
+            <div id="syncPendingCount" class="text-2xl font-black text-amber-700">0</div>
+            <div class="text-xs font-bold text-amber-900">محاضرات بانتظار المزامنة</div>
+          </div>
+          <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-center">
+            <div id="syncSavedTotal" class="text-2xl font-black text-emerald-700">0</div>
+            <div class="text-xs font-bold text-emerald-900">إجمالي المحاضرات المحفوظة محلياً</div>
+          </div>
+          <div class="rounded-xl bg-blue-50 border border-blue-200 p-3 text-center">
+            <div id="syncLastTime" class="text-sm font-black text-blue-800 mt-1.5">—</div>
+            <div class="text-xs font-bold text-blue-900">آخر مزامنة ناجحة</div>
+          </div>
+        </div>
+
+        <!-- رابط Web App URL -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          <label for="gasUrlInput" class="block text-xs font-extrabold text-slate-700 mb-1.5">
+            🔗 رابط Google Apps Script Web App URL (ينتهي بـ <code>/exec</code>)
+          </label>
+          <input
+            type="url"
+            id="gasUrlInput"
+            dir="ltr"
+            placeholder="https://script.google.com/macros/s/XXXXXXXXXXXX/exec"
+            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-mono text-left outline-none focus:border-blue-600"
+          />
+          <div class="flex flex-wrap gap-2 mt-3">
+            <button type="button" id="btnSaveGasUrl" class="bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-xl transition active:scale-95">
+              💾 حفظ الرابط
+            </button>
+            <button type="button" id="btnSyncNow" class="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-xl transition active:scale-95">
+              🔄 مزامنة الآن
+            </button>
+            <button type="button" id="btnClearPending" class="bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-300 text-xs sm:text-sm font-extrabold px-4 py-2.5 rounded-xl transition active:scale-95">
+              🧹 تصفير قائمة الانتظار
+            </button>
+          </div>
+        </div>
+
+        <!-- كود Google Apps Script الجاهز للنسخ -->
+        <div class="bg-slate-900 text-slate-100 rounded-2xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-emerald-400">📋 كود Google Apps Script الجاهز للاستقبال</h3>
+              <p class="text-[11px] text-slate-300">انسخه والصقه في Google Sheets ← الإضافات ← Apps Script ← نشر كتطبيق ويب (Anyone).</p>
+            </div>
+            <button type="button" id="btnCopyGasCode" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold px-3 py-1.5 rounded-lg transition active:scale-95">
+              📄 نسخ الكود
+            </button>
+          </div>
+          <pre id="gasCodeBlock" dir="ltr" class="bg-slate-950/80 border border-slate-700 rounded-xl p-3 text-xs text-emerald-200 overflow-x-auto leading-relaxed">function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var data = JSON.parse(e.postData.contents);
+  var sheetName = (data.subject || "الحضور").toString().slice(0, 30);
+  var sheet = ss.getSheetByName(sheetName);
+
+  if (!sheet) {
+    sheet = ss.insertSheet(sheetName);
+    sheet.appendRow([
+      "التاريخ والوقت", "النظام", "المادة", "الشعبة", "الدراسة",
+      "الشهر", "الأسبوع", "المحاضرة", "الساعات", "باركود الطالب", "اسم الطالب", "الحالة"
+    ]);
+  }
+
+  var now = new Date();
+  (data.records || []).forEach(function(r) {
+    sheet.appendRow([
+      now, data.system, data.subject, data.section, data.study,
+      data.month, data.week, data.lecture, data.hours,
+      r.code, r.name, r.status
+    ]);
+  });
+
+  return ContentService
+    .createTextOutput(JSON.stringify({ status: "success" }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- إشعار Toast -->
+  <div id="toast" class="toast-container px-4 py-3 rounded-xl shadow-xl text-white font-bold text-sm text-center bg-slate-900"></div>
+
+  <!-- نافذة حوار مخصصة (بديل alert / confirm / prompt) -->
+  <div id="modalOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5">
+      <h3 id="modalTitle" class="text-base font-extrabold text-slate-900 mb-2">تأكيد</h3>
+      <p id="modalMessage" class="text-sm text-slate-600 mb-3"></p>
+      <div id="modalInputWrap" class="hidden mb-4">
+        <input type="text" id="modalInput" class="w-full rounded-xl border-2 border-slate-300 px-3 py-2.5 text-sm font-bold outline-none focus:border-blue-600" />
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" id="modalCancelBtn" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-bold px-4 py-2 rounded-xl transition">إلغاء</button>
+        <button type="button" id="modalOkBtn" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold px-4 py-2 rounded-xl transition">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // مفاتيح التخزين المحلي
+      const KEYS = {
+        STUDENTS: "smart_att_students_v2",
+        SUBJECTS: "smart_att_subjects_v2",
+        RECORDS:  "smart_att_records_v2",
+        PENDING:  "smart_att_pending_v2",
+        CONFIG:   "smart_att_config_v2"
+      };
+
+      const MONTH_NAMES = [
+        "الشهر الأول", "الشهر الثاني", "الشهر الثالث", "الشهر الرابع",
+        "الشهر الخامس", "الشهر السادس", "الشهر السابع", "الشهر الثامن"
+      ];
+      const WEEK_NAMES = {
+        1: "الأسبوع الأول",
+        2: "الأسبوع الثاني",
+        3: "الأسبوع الثالث",
+        4: "الأسبوع الرابع"
+      };
+
+      // الحالة العامة للتطبيق
+      let students = [];
+      let studentMap = new Map();
+      let subjects = [];
+      let records = {};       // key -> { system, subject, section, study, month, week, lecture, hours, present: {code: true}, updatedAt }
+      let pendingSync = [];   // قائمة الجلسات المنتظرة للمزامنة
+      let config = {
+        gasUrl: "",
+        lastSync: "",
+        system: "بولونيا",
+        subject: ""
+      };
+
+      let cameraStream = null;
+      let scanInterval = null;
+      let lastScannedCode = "";
+      let lastScannedTime = 0;
+      let isSyncing = false;
+
+      const $ = (id) => document.getElementById(id);
+
+      // توليد 200 طالب افتراضي (1990100 - 1990299)
+      function generateDefaultStudents() {
+        const fNames = ["أحمد", "علي", "محمد", "حسين", "مصطفى", "يوسف", "زينب", "فاطمة", "سارة", "مريم", "نور", "عمر", "كرار", "حسن", "دعاء", "هدى"];
+        const mNames = ["كريم", "جاسم", "عبدالله", "فاضل", "سعد", "حيدر", "طارق", "رياض", "ناصر", "كاظم", "رحيم", "عادل"];
+        const sections = ["شعبة أ", "شعبة ب", "شعبة ج"];
+        const list = [];
+        for (let i = 0; i < 200; i++) {
+          list.push({
+            code: String(1990100 + i),
+            name: `${fNames[i % fNames.length]} ${mNames[(i * 3) % mNames.length]} ${mNames[(i * 5 + 2) % mNames.length]} ${mNames[(i * 7 + 1) % mNames.length]}`,
+            section: sections[Math.floor(i / 67) % 3],
+            study: (i % 4 === 3) ? "مسائي" : "صباحي"
+          });
+        }
+        return list;
+      }
+
+      // تحميل البيانات من localStorage
+      function loadAll() {
+        try {
+          students = JSON.parse(localStorage.getItem(KEYS.STUDENTS) || "null") || generateDefaultStudents();
+          if (!Array.isArray(students) || !students.length) students = generateDefaultStudents();
+        } catch {
+          students = generateDefaultStudents();
+        }
+        rebuildStudentMap();
+
+        try {
+          subjects = JSON.parse(localStorage.getItem(KEYS.SUBJECTS) || "null") || ["برمجة الحاسوب", "قواعد البيانات", "هياكل البيانات"];
+          if (!Array.isArray(subjects) || !subjects.length) subjects = ["برمجة الحاسوب"];
+        } catch {
+          subjects = ["برمجة الحاسوب"];
+        }
+
+        try {
+          records = JSON.parse(localStorage.getItem(KEYS.RECORDS) || "{}") || {};
+        } catch {
+          records = {};
+        }
+
+        try {
+          pendingSync = JSON.parse(localStorage.getItem(KEYS.PENDING) || "[]") || [];
+        } catch {
+          pendingSync = [];
+        }
+
+        try {
+          const savedCfg = JSON.parse(localStorage.getItem(KEYS.CONFIG) || "{}");
+          config = { ...config, ...savedCfg };
+        } catch {}
+        if (!config.subject || !subjects.includes(config.subject)) {
+          config.subject = subjects[0];
+        }
+      }
+
+      function persist(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (err) {
+          showToast("⚠️ الذاكرة المحلية ممتلئة، يرجى التصدير إلى إكسل.", "error");
+        }
+      }
+
+      function rebuildStudentMap() {
+        studentMap = new Map();
+        for (const s of students) studentMap.set(String(s.code).trim(), s);
+      }
+
+      // إشعار Toast
+      let toastTimer = null;
+      function showToast(msg, type = "success") {
+        const el = $("toast");
+        const bg = type === "error" ? "bg-rose-700" : (type === "warn" ? "bg-amber-600" : (type === "info" ? "bg-blue-700" : "bg-emerald-700"));
+        el.className = `toast-container show px-4 py-3 rounded-xl shadow-xl text-white font-bold text-sm text-center ${bg}`;
+        el.textContent = msg;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+      }
+
+      // نافذة حوار مخصصة (بديل confirm/prompt)
+      function openModal({ title, message, showInput = false, defaultValue = "", okText = "تأكيد" }) {
+        return new Promise((resolve) => {
+          $("modalTitle").textContent = title;
+          $("modalMessage").textContent = message;
+          $("modalOkBtn").textContent = okText;
+          const wrap = $("modalInputWrap");
+          const input = $("modalInput");
+          if (showInput) {
+            wrap.classList.remove("hidden");
+            input.value = defaultValue;
+            setTimeout(() => input.focus(), 60);
+          } else {
+            wrap.classList.add("hidden");
+          }
+          $("modalOverlay").classList.remove("hidden");
+
+          const cleanup = (val) => {
+            $("modalOverlay").classList.add("hidden");
+            $("modalOkBtn").onclick = null;
+            $("modalCancelBtn").onclick = null;
+            input.onkeydown = null;
+            resolve(val);
+          };
+
+          $("modalOkBtn").onclick = () => cleanup(showInput ? input.value.trim() : true);
+          $("modalCancelBtn").onclick = () => cleanup(null);
+          input.onkeydown = (e) => {
+            if (e.key === "Enter") cleanup(input.value.trim());
+            if (e.key === "Escape") cleanup(null);
+          };
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      // تحديث قوائم المواد
+      function renderSubjectDropdowns() {
+        const html = subjects.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+        $("selSubject").innerHTML = html;
+        $("repSubject").innerHTML = html;
+        if (subjects.includes(config.subject)) {
+          $("selSubject").value = config.subject;
+          $("repSubject").value = config.subject;
+        }
+      }
+
+      // تحديث قوائم الأشهر حسب النظام (4 لبولونيا / 8 للسنوي)
+      function populateMonthsFor(selectId, systemValue, keepVal = true) {
+        const sel = $(selectId);
+        const prev = Number(sel.value) || 1;
+        const max = systemValue === "سنوي" ? 8 : 4;
+        let html = "";
+        for (let i = 1; i <= max; i++) {
+          html += `<option value="${i}">${MONTH_NAMES[i - 1]}</option>`;
+        }
+        sel.innerHTML = html;
+        sel.value = (keepVal && prev <= max) ? String(prev) : "1";
+      }
+
+      // بناء مفتاح فريد لكل جلسة (النظام + المادة + الشعبة + الدراسة + الشهر + الأسبوع + المحاضرة)
+      function getSessionKey() {
+        const sys = $("selSystem").value;
+        const sub = $("selSubject").value;
+        const sec = $("selSection").value;
+        const st  = $("selStudy").value;
+        const m   = $("selMonth").value;
+        const w   = $("selWeek").value;
+        const l   = $("selLecture").value;
+        return `${sys}||${sub}||${sec}||${st}||M${m}_W${w}_L${l}`;
+      }
+
+      // تحليل أرقام الباركود من المربع
+      function parseBarcodes() {
+        const raw = $("barcodeInput").value || "";
+        const tokens = raw.split(/[\s,;،]+/).map(t => t.trim()).filter(Boolean);
+        const seen = new Set();
+        const unique = [];
+        for (const t of tokens) {
+          if (!seen.has(t)) {
+            seen.add(t);
+            unique.push(t);
+          }
+        }
+        return unique;
+      }
+
+      // تحديث واجهة الجلسة النشطة
+      function updateSessionUI() {
+        const sys = $("selSystem").value;
+        const sub = $("selSubject").value || "غير محددة";
+        const sec = $("selSection").value;
+        const st  = $("selStudy").value;
+        const m   = Number($("selMonth").value);
+        const w   = Number($("selWeek").value);
+        const l   = Number($("selLecture").value);
+        const hrs = Number($("selHours").value);
+
+        config.system = sys;
+        config.subject = sub;
+        persist(KEYS.CONFIG, config);
+
+        $("activeBannerText").textContent =
+          `نظام ${sys} / ${sub} / ${sec} / ${st} / ${MONTH_NAMES[m - 1]} / ${WEEK_NAMES[w]} / محاضرة ${l} / (${hrs} ساعة)`;
+
+        const key = getSessionKey();
+        const rec = records[key];
+        const bar = $("savedStatusBar");
+        const txt = $("savedStatusText");
+        const btnLoad = $("btnLoadSaved");
+        const btnDel  = $("btnDeleteSaved");
+
+        if (rec && rec.present) {
+          const cnt = Object.keys(rec.present).length;
+          bar.className = "mt-2.5 rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900 flex flex-wrap items-center justify-between gap-2";
+          txt.textContent = `📌 محفوظ مسبقاً: ${cnt} طالب حاضر (${rec.hours} ساعة) — آخر تحديث: ${rec.updatedAt || "اليوم"}`;
+          btnLoad.classList.remove("hidden");
+          btnDel.classList.remove("hidden");
+        } else {
+          bar.className = "mt-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 flex flex-wrap items-center justify-between gap-2";
+          txt.textContent = "لا توجد بيانات محفوظة لهذه الجلسة بعد.";
+          btnLoad.classList.add("hidden");
+          btnDel.classList.add("hidden");
+        }
+
+        renderReader();
+      }
+
+      // رسم جدول القراءة الفوري
+      function renderReader() {
+        const codes = parseBarcodes();
+        const selSec = $("selSection").value;
+        const selStudy = $("selStudy").value;
+        const tbody = $("readerTableBody");
+
+        let matched = 0, mismatch = 0, unknown = 0;
+
+        if (codes.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="5" class="p-6 text-center text-slate-400 text-xs sm:text-sm font-semibold">
+                الصق باركودات الطلبة أو امسحها بالكاميرا لعرض الأسماء وحالة المطابقة فوراً.
+              </td>
+            </tr>`;
+        } else {
+          tbody.innerHTML = codes.map((code, i) => {
+            const stu = studentMap.get(code);
+            if (!stu) {
+              unknown++;
+              return `
+                <tr class="bg-rose-50/40">
+                  <td class="p-2.5 font-bold">${i + 1}</td>
+                  <td class="p-2.5 font-mono font-bold text-rose-700">${escapeHtml(code)}</td>
+                  <td class="p-2.5 font-bold text-rose-700">غير مسجل في قائمة الطلبة</td>
+                  <td class="p-2.5 text-slate-400">—</td>
+                  <td class="p-2.5"><span class="inline-block bg-rose-100 text-rose-800 px-2.5 py-0.5 rounded-full text-xs font-extrabold">⚠️ غير مسجل</span></td>
+                </tr>`;
+            }
+
+            const secOk = (selSec === "دمج شعب" || stu.section === selSec);
+            const studyOk = (stu.study === selStudy);
+            let badge = "";
+            if (secOk && studyOk) {
+              matched++;
+              badge = `<span class="inline-block bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full text-xs font-extrabold">✅ مطابق</span>`;
+            } else {
+              mismatch++;
+              const why = !secOk && !studyOk ? "مخالف للشعبة والدراسة" : (!secOk ? "مخالف للشعبة" : "مخالف للدراسة");
+              badge = `<span class="inline-block bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full text-xs font-extrabold">⚠️ ${why}</span>`;
+            }
+
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="p-2.5 font-bold">${i + 1}</td>
+                <td class="p-2.5 font-mono font-bold">${escapeHtml(stu.code)}</td>
+                <td class="p-2.5 font-bold text-slate-900">${escapeHtml(stu.name)}</td>
+                <td class="p-2.5 text-xs font-bold text-slate-600">${escapeHtml(stu.section)} / ${escapeHtml(stu.study)}</td>
+                <td class="p-2.5">${badge}</td>
+              </tr>`;
+          }).join("");
+        }
+
+        $("statMatched").textContent = matched;
+        $("statMismatch").textContent = mismatch;
+        $("statUnknown").textContent = unknown;
+        $("readerCountBadge").textContent = `${codes.length} طالب`;
+        $("liveDetectedCount").textContent = `${codes.length} كود مدخل`;
+      }
+
+      // حفظ المحاضرة محلياً وإضافتها لقائمة انتظار المزامنة
+      async function saveAttendance() {
+        const codes = parseBarcodes();
+        const presentMap = {};
+        const syncRows = [];
+
+        for (const c of codes) {
+          const stu = studentMap.get(c);
+          if (stu) {
+            presentMap[c] = true;
+            syncRows.push({ code: stu.code, name: stu.name, status: "حاضر" });
+          }
+        }
+
+        if (syncRows.length === 0) {
+          const ok = await openModal({
+            title: "تأكيد الحفظ بدون حاضرين",
+            message: "لم يتم العثور على باركودات مسجلة في الحقل. هل تريد حفظ هذه المحاضرة كـ (0 طالب حاضر)؟",
+            okText: "نعم، احفظ"
+          });
+          if (!ok) return;
+        }
+
+        const now = new Date();
+        const recObj = {
+          key: getSessionKey(),
+          system: $("selSystem").value,
+          subject: $("selSubject").value,
+          section: $("selSection").value,
+          study: $("selStudy").value,
+          month: Number($("selMonth").value),
+          week: Number($("selWeek").value),
+          lecture: Number($("selLecture").value),
+          hours: Number($("selHours").value),
+          present: presentMap,
+          updatedAt: `${now.toLocaleDateString("ar-IQ")} ${now.toLocaleTimeString("ar-IQ", { hour: "2-digit", minute: "2-digit" })}`
+        };
+
+        records[recObj.key] = recObj;
+        persist(KEYS.RECORDS, records);
+
+        // إضافة / تحديث في قائمة الانتظار للمزامنة مع Google Sheets
+        const payload = {
+          key: recObj.key,
+          system: recObj.system,
+          subject: recObj.subject,
+          section: recObj.section,
+          study: recObj.study,
+          month: MONTH_NAMES[recObj.month - 1],
+          week: WEEK_NAMES[recObj.week],
+          lecture: `محاضرة ${recObj.lecture}`,
+          hours: recObj.hours,
+          records: syncRows
+        };
+        pendingSync = pendingSync.filter(p => p.key !== recObj.key);
+        pendingSync.push(payload);
+        persist(KEYS.PENDING, pendingSync);
+
+        if ($("chkAutoClear").checked) {
+          $("barcodeInput").value = "";
+        }
+
+        updateSessionUI();
+        updateSyncUI();
+        showToast(`✅ تم الحفظ تلقائياً (${syncRows.length} حاضر - ${recObj.hours} ساعة)`, "success");
+
+        // محاولة المزامنة فوراً إذا كان متصلاً بالإنترنت والرابط موجوداً
+        if (navigator.onLine && config.gasUrl) {
+          syncNow(true);
+        }
+      }
+
+      // تشغيل / إيقاف كاميرا الموبايل
+      async function startCamera() {
+        const wrapper = $("cameraWrapper");
+        const video = $("cameraVideo");
+        const status = $("cameraStatus");
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast("⚠️ المتصفح لا يدعم تشغيل الكاميرا هنا (يلزم HTTPS أو إدخال يدوي).", "error");
+          return;
+        }
+
+        wrapper.classList.remove("hidden");
+        status.textContent = "جاري تشغيل الكاميرا الخلفية...";
+
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: "environment" } },
+            audio: false
+          });
+          video.srcObject = cameraStream;
+          await video.play();
+
+          if ("BarcodeDetector" in window) {
+            status.textContent = "🟢 الكاميرا جاهزة — وجّه الباركود داخل الإطار الأخضر";
+            const detector = new window.BarcodeDetector({
+              formats: ["code_128", "code_39", "ean_13", "ean_8", "qr_code", "codabar", "itf"]
+            });
+            scanInterval = setInterval(async () => {
+              if (!cameraStream) return;
+              try {
+                const found = await detector.detect(video);
+                if (found && found.length > 0) {
+                  const val = (found[0].rawValue || "").trim();
+                  const now = Date.now();
+                  if (val && (val !== lastScannedCode || now - lastScannedTime > 1800)) {
+                    lastScannedCode = val;
+                    lastScannedTime = now;
+                    appendBarcode(val);
+                  }
+                }
+              } catch {}
+            }, 350);
+          } else {
+            status.textContent = "⚠️ الكاميرا تعمل لكن المتصفح لا يدعم BarcodeDetector للقراءة التلقائية.";
+          }
+        } catch {
+          wrapper.classList.add("hidden");
+          showToast("⚠️ تعذّر فتح الكاميرا: يرجى السماح بصلاحية الكاميرا.", "error");
+        }
+      }
+
+      function stopCamera() {
+        if (scanInterval) {
+          clearInterval(scanInterval);
+          scanInterval = null;
+        }
+        if (cameraStream) {
+          cameraStream.getTracks().forEach(t => t.stop());
+          cameraStream = null;
+        }
+        $("cameraVideo").srcObject = null;
+        $("cameraWrapper").classList.add("hidden");
+      }
+
+      function appendBarcode(code) {
+        const list = parseBarcodes();
+        if (list.includes(code)) {
+          showToast(`ℹ️ الكود ${code} مضاف مسبقاً`, "warn");
+          return;
+        }
+        const box = $("barcodeInput");
+        box.value = box.value.trim() ? `${box.value.trim()}\n${code}` : code;
+        renderReader();
+        const stu = studentMap.get(code);
+        showToast(stu ? `✅ تم مسح: ${stu.name}` : `⚠️ تم إضافة كود غير مسجل: ${code}`, stu ? "success" : "warn");
+      }
+
+      // قراءة حالة الطالب في السجل الشهري
+      function getStudentStatus(stu, sys, sub, m, w, l) {
+        const exactKey = `${sys}||${sub}||${stu.section}||${stu.study}||M${m}_W${w}_L${l}`;
+        const mergedKey = `${sys}||${sub}||دمج شعب||${stu.study}||M${m}_W${w}_L${l}`;
+        const rec = records[exactKey] || records[mergedKey];
+        if (!rec) return null;
+        return {
+          present: Boolean(rec.present && rec.present[stu.code]),
+          hours: Number(rec.hours) || 0
+        };
+      }
+
+      // رسم السجل الشهري
+      function renderMonthly() {
+        const sys = $("repSystem").value;
+        const sub = $("repSubject").value;
+        const m = Number($("repMonth").value);
+        const secFilter = $("repSection").value;
+        const stFilter = $("repStudy").value;
+        const q = ($("repSearch").value || "").trim().toLowerCase();
+
+        $("monthlySubtitle").textContent = `نظام ${sys} — مادة: ${sub} — ${MONTH_NAMES[m - 1]}`;
+
+        const filtered = students.filter(s => {
+          if (secFilter !== "ALL" && s.section !== secFilter) return false;
+          if (stFilter !== "ALL" && s.study !== stFilter) return false;
+          if (q && !s.code.toLowerCase().includes(q) && !s.name.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const tbody = $("monthlyTableBody");
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="19" class="p-6 text-center text-slate-400 font-semibold">لا توجد نتائج مطابقة.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map((s, idx) => {
+          let presH = 0, absH = 0, cells = "";
+          for (let w = 1; w <= 4; w++) {
+            for (let l = 1; l <= 3; l++) {
+              const info = getStudentStatus(s, sys, sub, m, w, l);
+              if (!info) {
+                cells += `<td class="p-1.5 border border-slate-100 text-center text-slate-300">—</td>`;
+              } else if (info.present) {
+                presH += info.hours;
+                cells += `<td class="p-1.5 border border-slate-100 text-center bg-emerald-100 text-emerald-800 font-extrabold">ح</td>`;
+              } else {
+                absH += info.hours;
+                cells += `<td class="p-1.5 border border-slate-100 text-center bg-rose-100 text-rose-800 font-bold">غ</td>`;
+              }
+            }
+          }
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="p-2 border-l border-slate-100 text-center font-bold">${idx + 1}</td>
+              <td class="p-2 border-l border-slate-100 font-mono text-center font-bold">${escapeHtml(s.code)}</td>
+              <td class="p-2 border-l border-slate-100 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(s.name)}</td>
+              <td class="p-2 border-l border-slate-100 text-center">${escapeHtml(s.section)}</td>
+              <td class="p-2 border-l border-slate-100 text-center">${escapeHtml(s.study)}</td>
+              ${cells}
+              <td class="p-2 text-center font-black text-emerald-700 bg-emerald-50">${presH}</td>
+              <td class="p-2 text-center font-black text-rose-700 bg-rose-50">${absH}</td>
+            </tr>`;
+        }).join("");
+      }
+
+      // تصدير السجل إلى Excel (CSV بترميز UTF-8 BOM)
+      function exportCSV() {
+        const sys = $("repSystem").value;
+        const sub = $("repSubject").value;
+        const m = Number($("repMonth").value);
+        const header = [
+          "ت", "الكود", "اسم الطالب", "الشعبة", "الدراسة", "النظام", "المادة", "الشهر",
+          "أ1-م1", "أ1-م2", "أ1-م3",
+          "أ2-م1", "أ2-م2", "أ2-م3",
+          "أ3-م1", "أ3-م2", "أ3-م3",
+          "أ4-م1", "أ4-م2", "أ4-م3",
+          "ساعات الحضور", "ساعات الغياب"
+        ];
+        const safe = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const lines = [header.join(",")];
+
+        students.forEach((s, idx) => {
+          let presH = 0, absH = 0;
+          const row = [idx + 1, s.code, safe(s.name), s.section, s.study, sys, safe(sub), MONTH_NAMES[m - 1]];
+          for (let w = 1; w <= 4; w++) {
+            for (let l = 1; l <= 3; l++) {
+              const info = getStudentStatus(s, sys, sub, m, w, l);
+              if (!info) row.push("-");
+              else if (info.present) { presH += info.hours; row.push(`حاضر (${info.hours})`); }
+              else { absH += info.hours; row.push(`غائب (${info.hours})`); }
+            }
+          }
+          row.push(presH, absH);
+          lines.push(row.join(","));
+        });
+
+        const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `سجل_${sub.replace(/\s+/g, "_")}_${MONTH_NAMES[m - 1].replace(/\s+/g, "_")}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("📥 تم تصدير ملف السجل (CSV/Excel) بنجاح!", "success");
+      }
+
+      // رسم جدول إدارة الطلبة
+      function renderStudents() {
+        $("totalStudentsCount").textContent = students.length;
+        const q = ($("stuSearch").value || "").trim().toLowerCase();
+        const filtered = students.filter(s =>
+          !q || s.code.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.section.includes(q)
+        );
+        $("studentsTableBody").innerHTML = filtered.map((s, idx) => `
+          <tr class="hover:bg-slate-50">
+            <td class="p-2.5 font-bold">${idx + 1}</td>
+            <td class="p-2.5 font-mono font-bold">${escapeHtml(s.code)}</td>
+            <td class="p-2.5 font-bold text-slate-900">${escapeHtml(s.name)}</td>
+            <td class="p-2.5">${escapeHtml(s.section)}</td>
+            <td class="p-2.5">${escapeHtml(s.study)}</td>
+            <td class="p-2.5 text-center whitespace-nowrap">
+              <button type="button" onclick="window.__editStudent('${escapeHtml(s.code)}')" class="bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold px-2.5 py-1 rounded-lg ml-1">تعديل</button>
+              <button type="button" onclick="window.__deleteStudent('${escapeHtml(s.code)}')" class="bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold px-2.5 py-1 rounded-lg">حذف</button>
+            </td>
+          </tr>
+        `).join("");
+      }
+
+      window.__editStudent = async function (code) {
+        const stu = studentMap.get(code);
+        if (!stu) return;
+        const newName = await openModal({
+          title: `تعديل اسم الطالب (${code})`,
+          message: "أدخل الاسم الرباعي الجديد:",
+          showInput: true,
+          defaultValue: stu.name,
+          okText: "حفظ التعديل"
+        });
+        if (!newName) return;
+        stu.name = newName;
+        persist(KEYS.STUDENTS, students);
+        rebuildStudentMap();
+        renderStudents();
+        renderReader();
+        showToast("✅ تم تحديث اسم الطالب.", "success");
+      };
+
+      window.__deleteStudent = async function (code) {
+        const ok = await openModal({
+          title: "حذف طالب",
+          message: `هل أنت متأكد من حذف الطالب ذو الكود (${code})؟`,
+          okText: "حذف"
+        });
+        if (!ok) return;
+        students = students.filter(s => s.code !== code);
+        persist(KEYS.STUDENTS, students);
+        rebuildStudentMap();
+        renderStudents();
+        renderReader();
+        showToast("🗑️ تم حذف الطالب.", "warn");
+      };
+
+      // تحديث واجهة الاتصال والمزامنة
+      function updateSyncUI() {
+        const online = navigator.onLine;
+        const dot = $("connDot");
+        const pill = $("connStatusPill");
+        const txt = $("connText");
+        const badge = $("syncTabConnBadge");
+
+        if (online) {
+          pill.className = "px-2.5 py-1 rounded-full text-xs font-bold border border-emerald-400/40 bg-emerald-500/20 text-emerald-200 flex items-center gap-1.5";
+          dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+          txt.textContent = "متصل";
+          badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800";
+          badge.textContent = "🟢 متصل بالإنترنت";
+        } else {
+          pill.className = "px-2.5 py-1 rounded-full text-xs font-bold border border-rose-400/40 bg-rose-500/20 text-rose-200 flex items-center gap-1.5";
+          dot.className = "w-2 h-2 rounded-full bg-rose-400";
+          txt.textContent = "بدون إنترنت";
+          badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800";
+          badge.textContent = "🔴 وضع بدون إنترنت";
+        }
+
+        const pCount = pendingSync.length;
+        $("syncPendingCount").textContent = pCount;
+        $("pendingCountHeader").textContent = pCount;
+        $("pendingPill").classList.toggle("hidden", pCount === 0);
+        $("syncSavedTotal").textContent = Object.keys(records).length;
+        $("syncLastTime").textContent = config.lastSync || "لم تتم المزامنة بعد";
+        $("gasUrlInput").value = config.gasUrl || "";
+      }
+
+      // تنفيذ المزامنة مع Google Sheets
+      async function syncNow(silent = false) {
+        if (isSyncing) return;
+        if (!config.gasUrl) {
+          if (!silent) showToast("⚠️ أدخل رابط Google Apps Script (/exec) واحفظه أولاً.", "warn");
+          return;
+        }
+        if (!navigator.onLine) {
+          if (!silent) showToast("🔴 أنت بدون إنترنت حالياً — ستتم المزامنة تلقائياً فور عودة الاتصال.", "warn");
+          return;
+        }
+        if (pendingSync.length === 0) {
+          if (!silent) showToast("✅ جميع المحاضرات متزامنة ولا يوجد شيء بالانتظار.", "info");
+          return;
+        }
+
+        isSyncing = true;
+        if (!silent) showToast(`🔄 جاري مزامنة ${pendingSync.length} محاضرة...`, "info");
+
+        const remaining = [];
+        let sentCount = 0;
+
+        for (const item of pendingSync) {
+          try {
+            await fetch(config.gasUrl, {
+              method: "POST",
+              mode: "no-cors",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify(item)
+            });
+            sentCount++;
+          } catch {
+            remaining.push(item);
+          }
+        }
+
+        pendingSync = remaining;
+        persist(KEYS.PENDING, pendingSync);
+
+        if (sentCount > 0) {
+          const now = new Date();
+          config.lastSync = `${now.toLocaleDateString("ar-IQ")} ${now.toLocaleTimeString("ar-IQ", { hour: "2-digit", minute: "2-digit" })}`;
+          persist(KEYS.CONFIG, config);
+          showToast(`✅ تمت مزامنة ${sentCount} محاضرة مع Google Sheets بنجاح!`, "success");
+        } else if (!silent) {
+          showToast("⚠️ تعذر الاتصال برابط Google Sheets، تم الاحتفاظ بالبيانات محلياً.", "error");
+        }
+
+        isSyncing = false;
+        updateSyncUI();
+      }
+
+      // تهيئة الأحداث عند تحميل الصفحة
+      document.addEventListener("DOMContentLoaded", () => {
+        loadAll();
+        renderSubjectDropdowns();
+        $("selSystem").value = config.system || "بولونيا";
+        $("repSystem").value = config.system || "بولونيا";
+        populateMonthsFor("selMonth", $("selSystem").value, false);
+        populateMonthsFor("repMonth", $("repSystem").value, false);
+        updateSessionUI();
+        updateSyncUI();
+
+        // التنقل بين التبويبات
+        document.querySelectorAll(".tab-btn").forEach(btn => {
+          btn.addEventListener("click", () => {
+            document.querySelectorAll(".tab-btn").forEach(b => {
+              b.classList.remove("bg-white", "text-slate-900", "shadow");
+              b.classList.add("bg-white/10", "text-slate-100");
+            });
+            btn.classList.remove("bg-white/10", "text-slate-100");
+            btn.classList.add("bg-white", "text-slate-900", "shadow");
+
+            document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+            const target = btn.dataset.tab;
+            $(`tab-${target}`).classList.remove("hidden");
+
+            if (target === "monthly") {
+              $("repSystem").value = $("selSystem").value;
+              populateMonthsFor("repMonth", $("repSystem").value, true);
+              $("repSubject").value = $("selSubject").value;
+              renderMonthly();
+            }
+            if (target === "students") renderStudents();
+            if (target === "sync") updateSyncUI();
+            if (target !== "attendance") stopCamera();
+          });
+        });
+
+        // تغيير نظام الدراسة يغيّر الأشهر تلقائياً
+        $("selSystem").addEventListener("change", () => {
+          populateMonthsFor("selMonth", $("selSystem").value, true);
+          updateSessionUI();
+        });
+
+        ["selSubject", "selSection", "selStudy", "selMonth", "selWeek", "selLecture", "selHours"].forEach(id => {
+          $(id).addEventListener("change", updateSessionUI);
+        });
+
+        // إدارة المواد
+        $("btnAddSubject").addEventListener("click", async () => {
+          const name = await openModal({
+            title: "إضافة مادة دراسية جديدة",
+            message: "أدخل اسم المادة الدراسية:",
+            showInput: true,
+            okText: "إضافة"
+          });
+          if (!name) return;
+          if (subjects.includes(name)) {
+            showToast("ℹ️ هذه المادة موجودة مسبقاً.", "warn");
+            return;
+          }
+          subjects.push(name);
+          config.subject = name;
+          persist(KEYS.SUBJECTS, subjects);
+          persist(KEYS.CONFIG, config);
+          renderSubjectDropdowns();
+          updateSessionUI();
+          showToast(`✅ تمت إضافة مادة "${name}" بنجاح.`, "success");
+        });
+
+        $("btnEditSubject").addEventListener("click", async () => {
+          const oldName = $("selSubject").value;
+          const newName = await openModal({
+            title: "تعديل اسم المادة",
+            message: `تعديل اسم "${oldName}" إلى:`,
+            showInput: true,
+            defaultValue: oldName,
+            okText: "حفظ التعديل"
+          });
+          if (!newName || newName === oldName) return;
+          if (subjects.includes(newName)) {
+            showToast("⚠️ يوجد مادة أخرى بنفس هذا الاسم.", "warn");
+            return;
+          }
+          const idx = subjects.indexOf(oldName);
+          if (idx > -1) subjects[idx] = newName;
+          // تحديث مفاتيح السجلات القديمة حتى لا تضيع
+          const newRecords = {};
+          for (const [k, v] of Object.entries(records)) {
+            if (v.subject === oldName) {
+              v.subject = newName;
+              const newKey = k.replace(`||${oldName}||`, `||${newName}||`);
+              v.key = newKey;
+              newRecords[newKey] = v;
+            } else {
+              newRecords[k] = v;
+            }
+          }
+          records = newRecords;
+          config.subject = newName;
+          persist(KEYS.SUBJECTS, subjects);
+          persist(KEYS.RECORDS, records);
+          persist(KEYS.CONFIG, config);
+          renderSubjectDropdowns();
+          updateSessionUI();
+          showToast("✅ تم تعديل اسم المادة مع حفظ جميع سجلاتها.", "success");
+        });
+
+        $("btnDeleteSubject").addEventListener("click", async () => {
+          if (subjects.length <= 1) {
+            showToast("⚠️ يجب إبقاء مادة واحدة على الأقل.", "warn");
+            return;
+          }
+          const name = $("selSubject").value;
+          const ok = await openModal({
+            title: "حذف المادة الدراسية",
+            message: `هل تريد حذف مادة "${name}" من القائمة؟`,
+            okText: "حذف"
+          });
+          if (!ok) return;
+          subjects = subjects.filter(s => s !== name);
+          config.subject = subjects[0];
+          persist(KEYS.SUBJECTS, subjects);
+          persist(KEYS.CONFIG, config);
+          renderSubjectDropdowns();
+          updateSessionUI();
+          showToast(`🗑️ تم حذف مادة "${name}".`, "warn");
+        });
+
+        // الباركود والحفظ والكاميرا
+        $("barcodeInput").addEventListener("input", renderReader);
+        $("btnSaveAttendance").addEventListener("click", saveAttendance);
+        $("btnClearInput").addEventListener("click", () => {
+          $("barcodeInput").value = "";
+          renderReader();
+        });
+        $("btnLoadSaved").addEventListener("click", () => {
+          const rec = records[getSessionKey()];
+          if (!rec || !rec.present) return;
+          $("selHours").value = String(rec.hours ?? 2);
+          $("barcodeInput").value = Object.keys(rec.present).join("\n");
+          updateSessionUI();
+          showToast("📥 تم تحميل الأسماء المحفوظة.", "success");
+        });
+        $("btnDeleteSaved").addEventListener("click", async () => {
+          const key = getSessionKey();
+          if (!records[key]) return;
+          const ok = await openModal({
+            title: "حذف المحاضرة المحفوظة",
+            message: "هل أنت متأكد من حذف بيانات هذه الجلسة نهائياً؟",
+            okText: "حذف"
+          });
+          if (!ok) return;
+          delete records[key];
+          persist(KEYS.RECORDS, records);
+          updateSessionUI();
+          updateSyncUI();
+          showToast("🗑️ تم حذف المحاضرة المحفوظة.", "warn");
+        });
+
+        $("btnToggleCamera").addEventListener("click", () => {
+          if (cameraStream) stopCamera();
+          else startCamera();
+        });
+        $("btnStopCamera").addEventListener("click", stopCamera);
+
+        // السجل الشهري
+        $("repSystem").addEventListener("change", () => {
+          populateMonthsFor("repMonth", $("repSystem").value, true);
+          renderMonthly();
+        });
+        ["repSubject", "repMonth", "repSection", "repStudy"].forEach(id => {
+          $(id).addEventListener("change", renderMonthly);
+        });
+        $("repSearch").addEventListener("input", renderMonthly);
+        $("btnExportCSV").addEventListener("click", exportCSV);
+
+        // إدارة الطلبة
+        $("btnAddSingleStudent").addEventListener("click", () => {
+          const code = $("newStuCode").value.trim();
+          const name = $("newStuName").value.trim();
+          const section = $("newStuSection").value;
+          const study = $("newStuStudy").value;
+          if (!code || !name) {
+            showToast("⚠️ أدخل كود الطالب واسمه الرباعي.", "warn");
+            return;
+          }
+          const existing = studentMap.get(code);
+          if (existing) {
+            existing.name = name;
+            existing.section = section;
+            existing.study = study;
+          } else {
+            students.push({ code, name, section, study });
+          }
+          persist(KEYS.STUDENTS, students);
+          rebuildStudentMap();
+          $("newStuCode").value = "";
+          $("newStuName").value = "";
+          renderStudents();
+          renderReader();
+          showToast("✅ تم حفظ الطالب بنجاح.", "success");
+        });
+
+        $("btnImportStudents").addEventListener("click", () => {
+          const raw = $("stuImportBox").value.trim();
+          if (!raw) {
+            showToast("⚠️ الصق قائمة الطلبة أولاً.", "warn");
+            return;
+          }
+          let count = 0;
+          raw.split(/\r?\n/).forEach(line => {
+            const parts = line.split(/[,،\t]/).map(p => p.trim());
+            if (parts.length < 2 || !parts[0] || !parts[1]) return;
+            const [code, name, section = "شعبة أ", study = "صباحي"] = parts;
+            const existing = studentMap.get(code);
+            if (existing) {
+              existing.name = name; existing.section = section; existing.study = study;
+            } else {
+              students.push({ code, name, section, study });
+            }
+            count++;
+          });
+          persist(KEYS.STUDENTS, students);
+          rebuildStudentMap();
+          $("stuImportBox").value = "";
+          renderStudents();
+          renderReader();
+          showToast(`✅ تم استيراد / تحديث ${count} طالب بنجاح.`, "success");
+        });
+
+        $("stuSearch").addEventListener("input", renderStudents);
+        $("btnResetStudents").addEventListener("click", async () => {
+          const ok = await openModal({
+            title: "استعادة القائمة الافتراضية",
+            message: "هل تريد استعادة قائمة الـ 200 طالب الافتراضيين (1990100 - 1990299)؟",
+            okText: "استعادة"
+          });
+          if (!ok) return;
+          students = generateDefaultStudents();
+          persist(KEYS.STUDENTS, students);
+          rebuildStudentMap();
+          renderStudents();
+          renderReader();
+          showToast("🔄 تمت استعادة الـ 200 طالب.", "success");
+        });
+
+        // المزامنة والإعدادات
+        $("btnSaveGasUrl").addEventListener("click", () => {
+          config.gasUrl = $("gasUrlInput").value.trim();
+          persist(KEYS.CONFIG, config);
+          showToast("✅ تم حفظ رابط Google Apps Script.", "success");
+        });
+        $("btnSyncNow").addEventListener("click", () => syncNow(false));
+        $("btnClearPending").addEventListener("click", async () => {
+          if (pendingSync.length === 0) return;
+          const ok = await openModal({
+            title: "تصفير قائمة الانتظار",
+            message: "سيتم حذف المحاضرات من قائمة الانتظار فقط (ستبقى محفوظة محلياً). هل تريد المتابعة؟",
+            okText: "تصفير"
+          });
+          if (!ok) return;
+          pendingSync = [];
+          persist(KEYS.PENDING, pendingSync);
+          updateSyncUI();
+          showToast("🧹 تم تصفير قائمة الانتظار.", "warn");
+        });
+
+        $("btnCopyGasCode").addEventListener("click", () => {
+          const text = $("gasCodeBlock").textContent;
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showToast("📄 تم نسخ كود Google Apps Script بنجاح!", "success");
+        });
+
+        // مراقبة حالة الإنترنت والمزامنة التلقائية
+        window.addEventListener("online", () => {
+          updateSyncUI();
+          showToast("🟢 عاد الاتصال بالإنترنت — جاري فحص المزامنة التلقائية...", "info");
+          syncNow(true);
+        });
+        window.addEventListener("offline", () => {
+          updateSyncUI();
+          showToast("🔴 تم التحول للوضع بدون إنترنت — كل بياناتك تُحفظ محلياً بأمان.", "warn");
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
